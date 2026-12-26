@@ -87,7 +87,27 @@ include(./deps/exe4cpp.cmake)
 include(./deps/ser4cpp.cmake)
 
 if(DNP3_TLS)
+    # The bundled asio does not build against OpenSSL 4. On macOS, Homebrew's
+    # default openssl is 4, so unless told otherwise look for a 3.x install,
+    # preferring the 3.5 long-term release.
+    if(APPLE AND NOT OPENSSL_ROOT_DIR AND NOT DEFINED ENV{OPENSSL_ROOT_DIR})
+        foreach(prefix /opt/homebrew/opt /usr/local/opt)
+            foreach(name openssl@3.5 openssl@3)
+                if(NOT OPENSSL_ROOT_DIR AND EXISTS "${prefix}/${name}/include/openssl/ssl.h")
+                    set(OPENSSL_ROOT_DIR "${prefix}/${name}")
+                endif()
+            endforeach()
+        endforeach()
+        if(OPENSSL_ROOT_DIR)
+            message(STATUS "Using OpenSSL from ${OPENSSL_ROOT_DIR}")
+        endif()
+    endif()
+
     find_package(OpenSSL 1.1.1 REQUIRED)
+
+    if(OPENSSL_VERSION VERSION_GREATER_EQUAL 4.0)
+        message(FATAL_ERROR "Found OpenSSL ${OPENSSL_VERSION}; the bundled asio needs OpenSSL 1.1.1 to 3.x. Set OPENSSL_ROOT_DIR to an OpenSSL 3 install (e.g. brew install openssl@3).")
+    endif()
 endif()
 
 if(DNP3_TESTS OR DNP3_FUZZING)
